@@ -1,0 +1,40 @@
+name: 生日賀卡
+
+# 只能手動觸發（手機按鈕），而且只有對 repo 有寫入權限的人能按
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 今天已經有卡也重生（會再花一次生圖費用）
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: birthday-card
+
+jobs:
+  card:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install openai pillow pyyaml
+      - name: 設定提交者
+        run: |
+          git config user.name "birthday-bot"
+          git config user.email "actions@users.noreply.github.com"
+      - name: 生成賀卡（腳本會自己 commit）
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: python cloud/make_card.py ${{ inputs.force && '--force' || '' }}
+      - name: 推送
+        run: |
+          git pull --rebase
+          git push
